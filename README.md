@@ -297,17 +297,6 @@ using namespace geometry::dim2; // optional
 g++ -std=c++11 main.cpp -o program
 ```
 
-### Тестирование
-
-Для запуска проверок в репозитории предусмотрен файл `tests.cpp`:
-
-```bash
-g++ -std=c++11 -O2 tests.cpp -o tests
-./tests
-```
-
-В Code::Blocks можно добавить `tests.cpp` и `geometry++.h` в консольный проект на C++ и запустить его через Build and run. Другие файлы с функцией `main()` не должны входить в ту же сборку.
-
 ---
 
 ## Лицензия
