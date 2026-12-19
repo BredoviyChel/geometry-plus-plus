@@ -70,11 +70,51 @@ struct Segment {
     Segment(const Point& a, const Point& b) : A(a), B(b) {}
     Segment(const Point& a, const Vector& b) : A(a), B(Point(a.x + b.x, a.y + b.y)) {}
 };
+struct Circle {
+    Point O;
+    ld R;
+    Circle() : O(), R(0) {}
+    Circle(const Point& O, ld R) : O(O), R(R) { if (!std::isfinite(O.x) || !std::isfinite(O.y) || !std::isfinite(R) || R < 0) throw std::domain_error("Invalid circle"); }
+    Circle(const Point& O, const Point& A) : Circle(O, std::hypot(A.x - O.x, A.y - O.y)) {}
+    Circle(const Point& A, const Point& B, const Point& C) {
+        ld ab = std::hypot(B.x - A.x, B.y - A.y);
+        ld bc = std::hypot(C.x - B.x, C.y - B.y);
+        ld ca = std::hypot(A.x - C.x, A.y - C.y);
+        if (!std::isfinite(ab) || !std::isfinite(bc) || !std::isfinite(ca)) throw std::domain_error("Invalid circle points");
+        const Point* p = &A;
+        const Point* q = &B;
+        const Point* r = &C;
+        if (bc > ab && bc >= ca) {
+            p = &B;
+            q = &C;
+            r = &A;
+        }
+        else if (ca > ab && ca > bc) {
+            p = &C;
+            q = &A;
+            r = &B;
+        }
+        ld ux = q->x - p->x;
+        ld uy = q->y - p->y;
+        ld vx = r->x - p->x;
+        ld vy = r->y - p->y;
+        ld lu = std::hypot(ux, uy);
+        ld lv = std::hypot(vx, vy);
+        if (is_zero(lu) || is_zero(lv)) throw std::domain_error("Invalid circle points");
+        ld h = (ux / lu) * vy - (uy / lu) * vx;
+        if (is_zero(h)) throw std::domain_error("Collinear circle points");
+        ld d = h / lv;
+        ld x = (lu * (vy / lv) - lv * (uy / lu)) / (2.0L * d);
+        ld y = (lv * (ux / lu) - lu * (vx / lv)) / (2.0L * d);
+        *this = Circle(Point(p->x + x, p->y + y), std::hypot(x, y));
+    }
+};
 
 inline bool is_finite(const Point& A) { return is_finite(A.x) && is_finite(A.y); }
 inline bool is_finite(const Vector& a) { return is_finite(a.x) && is_finite(a.y); }
 inline bool is_finite(const Line& a) { return is_finite(a.A) && is_finite(a.B) && is_finite(a.C); }
 inline bool is_finite(const Segment& a) { return is_finite(a.A) && is_finite(a.B); }
+inline bool is_finite(const Circle& c) { return is_finite(c.O) && is_finite(c.R); }
 
 inline Vector operator-(const Vector& a) { return Vector(-a.x, -a.y); }
 inline Vector operator+(const Vector& a) { return a; }
@@ -100,6 +140,8 @@ inline Vector perpendicular(const Vector& a) { return Vector(-a.y, a.x); }
 inline Vector rotate(const Vector& a, ld alpha) { ld c = std::cos(alpha), s = std::sin(alpha); return Vector(a.x * c - a.y * s, a.x * s + a.y * c); }
 inline Point rotate(const Point& A, ld alpha) { Vector a = rotate(Vector(A.x, A.y), alpha); return Point(a.x, a.y); }
 inline Point rotate(const Point& A, const Point& O, ld alpha) { return O + rotate(A - O, alpha); }
+inline Circle rotate(const Circle& c, const Point& O, ld alpha) { return Circle(rotate(c.O, O, alpha), c.R); }
+inline Circle rotate(const Circle& c, ld alpha) { return Circle(rotate(c.O, alpha), c.R); }
 
 inline Vector direction(const Line& a) { return Vector(-a.B, a.A); }
 inline Vector normal(const Line& a) { return Vector(a.A, a.B); }
@@ -108,10 +150,18 @@ inline ld length_sq(const Vector& a) { return sq(a.x) + sq(a.y); }
 inline ld length(const Vector& a) { return std::hypot(a.x, a.y); }
 inline ld length_sq(const Segment& a) { return length_sq(a.A - a.B); }
 inline ld length(const Segment& a) { return length(a.A - a.B); }
+inline ld radius(const Circle& c) { return c.R; }
+inline ld diameter(const Circle& c) { return 2.0L * c.R; }
+inline ld area(const Circle& c) { return PI * sq(c.R); }
+inline ld circumference(const Circle& c) { return 2.0L * PI * c.R; }
+inline ld arc_length(const Circle& c, ld alpha) { return c.R * std::abs(alpha); }
+inline ld sector_area(const Circle& c, ld alpha) { return sq(c.R) * std::abs(alpha) / 2.0L; }
+inline ld chord_length(const Circle& c, ld alpha) { return 2.0L * c.R * std::abs(std::sin(alpha / 2.0L)); }
 
 inline bool is_degenerate(const Vector& a) { return is_zero(length(a)); }
 inline bool is_degenerate(const Segment& a) { return is_zero(length(a)); }
 inline bool is_degenerate(const Line& a) { return is_degenerate(normal(a)); }
+inline bool is_degenerate(const Circle& c) { return is_zero(c.R); }
 
 inline Vector projection(const Vector& a, const Vector& b) { if (is_degenerate(b)) throw std::domain_error("Projection onto zero vector"); return b * (dot(a, b) / length_sq(b)); }
 inline Point projection(const Point& A, const Line& l) { if (is_degenerate(l)) throw std::domain_error("Projection onto degenerate line"); Vector n = normal(l); ld t = (l.A * A.x + l.B * A.y + l.C) / length_sq(n); return A - n * t; }
@@ -136,6 +186,7 @@ inline Vector resize(const Vector& a, ld len) {
     if (is_zero(t)) throw std::domain_error("Cannot resize zero vector");
     return (a / t) * len;
 }
+inline Circle resize(const Circle& c, ld R) { return Circle(c.O, R); }
 
 
 inline Point lerp(const Point& A, const Point& B, ld t) { return Point(lerp(A.x, B.x, t), lerp(A.y, B.y, t)); }
@@ -193,6 +244,27 @@ inline ld dist_sq(const Point& A, const Segment& a) { return dist_sq(A, projecti
 inline ld dist(const Point& A, const Segment& a) { return dist(A, projection(A, a)); }
 inline ld dist_sq(const Segment& a, const Point& A) { return dist_sq(A, a); }
 inline ld dist(const Segment& a, const Point& A) { return dist(A, a); }
+inline ld signed_dist(const Point& A, const Circle& c) { return dist(A, c.O) - c.R; }
+inline ld signed_dist(const Circle& c, const Point& A) { return signed_dist(A, c); }
+inline ld dist(const Point& A, const Circle& c) { return std::abs(signed_dist(A, c)); }
+inline ld dist(const Circle& c, const Point& A) { return dist(A, c); }
+inline ld dist_sq(const Point& A, const Circle& c) { return sq(signed_dist(A, c)); }
+inline ld dist_sq(const Circle& c, const Point& A) { return dist_sq(A, c); }
+inline ld dist(const Line& l, const Circle& c) { if (is_degenerate(l)) return 0; return std::max(0.0L, dist(c.O, l) - c.R); }
+inline ld dist(const Circle& c, const Line& l) { return dist(l, c); }
+inline ld dist_sq(const Line& l, const Circle& c) { return sq(dist(l, c)); }
+inline ld dist_sq(const Circle& c, const Line& l) { return dist_sq(l, c); }
+inline ld dist(const Segment& s, const Circle& c) {
+    ld d_min = dist(c.O, s);
+    ld d_max = std::max(dist(c.O, s.A), dist(c.O, s.B));
+    return std::max(0.0L, std::max(d_min - c.R, c.R - d_max));
+}
+inline ld dist(const Circle& c, const Segment& s) { return dist(s, c); }
+inline ld dist_sq(const Segment& s, const Circle& c) { return sq(dist(s, c)); }
+inline ld dist_sq(const Circle& c, const Segment& s) { return dist_sq(s, c); }
+inline ld dist(const Circle& a, const Circle& b) { ld d = dist(a.O, b.O); return std::max(0.0L, std::max(d - a.R - b.R, std::abs(a.R - b.R) - d)); }
+inline ld dist_sq(const Circle& a, const Circle& b) { return sq(dist(a, b)); }
+
 
 inline bool operator==(const Point& A, const Point& B) { return is_equal(A.x, B.x) && is_equal(A.y, B.y); }
 inline bool operator!=(const Point& A, const Point& B) { return !(A == B); }
@@ -208,6 +280,8 @@ inline bool operator==(const Line& a, const Line& b) {
 inline bool operator!=(const Line& a, const Line& b) { return !(a == b); }
 inline bool operator==(const Segment& a, const Segment& b) { return (a.A == b.A && a.B == b.B) || (a.A == b.B && a.B == b.A); }
 inline bool operator!=(const Segment& a, const Segment& b) { return !(a == b); }
+inline bool operator==(const Circle& a, const Circle& b) { return a.O == b.O && is_equal(a.R, b.R); }
+inline bool operator!=(const Circle& a, const Circle& b) { return !(a == b); }
 
 inline bool is_on_line(const Point& A, const Line& a) { if (is_degenerate(a)) return false; return is_zero(dist(A, a)); }
 inline bool is_on_segment(const Point& A, const Segment& a) {
@@ -216,6 +290,13 @@ inline bool is_on_segment(const Point& A, const Segment& a) {
     return !is_less(A.x, std::min(a.A.x, a.B.x)) && !is_greater(A.x, std::max(a.A.x, a.B.x))
         && !is_less(A.y, std::min(a.A.y, a.B.y)) && !is_greater(A.y, std::max(a.A.y, a.B.y));
 }
+inline bool is_on_circle(const Point& A, const Circle& c) { return is_equal(dist(A, c.O), c.R); }
+inline bool is_inside(const Point& A, const Circle& c) { return is_less(dist(A, c.O), c.R); }
+inline bool is_outside(const Point& A, const Circle& c) { return is_greater(dist(A, c.O), c.R); }
+inline bool contains(const Circle& a, const Circle& b) { return !is_greater(dist(a.O, b.O), a.R - b.R); }
+inline bool is_on_circle(const Circle& c, const Point& A) { return is_on_circle(A, c); }
+inline bool is_inside(const Circle& c, const Point& A) { return is_inside(A, c); }
+inline bool is_outside(const Circle& c, const Point& A) { return is_outside(A, c); }
 
 inline int intersect(const Line& a, const Line& b, Point& out) {
     ld la = length(normal(a));
@@ -275,7 +356,6 @@ inline int intersect(const Segment& a, const Segment& b, Point& out) {
     }
     return 0;
 }
-
 inline int intersect(const Line& a, const Segment& b, Point& out) {
     if (is_degenerate(a) || is_degenerate(b)) {
         if (is_degenerate(b)) {
@@ -357,6 +437,16 @@ inline std::istream& operator>>(std::istream& in, Line& l) { return in >> l.A >>
 inline std::istream& operator>>(std::istream& in, Segment& s) { return in >> s.A >> s.B; }
 inline std::ostream& operator<<(std::ostream& out, const Line& a) { return out << a.A << "x + " << a.B << "y + " << a.C << " = 0"; }
 inline std::ostream& operator<<(std::ostream& out, const Segment& s) { return out << "[" << s.A << ", " << s.B << "]"; }
+inline std::istream& operator>>(std::istream& in, Circle& c) {
+    Point O;
+    ld R;
+    if (in >> O >> R) {
+        if (!is_finite(O) || !is_finite(R) || R < 0) in.setstate(std::ios::failbit);
+        else c = Circle(O, R);
+    }
+    return in;
+}
+inline std::ostream& operator<<(std::ostream& out, const Circle& c) { return out << c.O << ' ' << c.R; }
 
 }
 
